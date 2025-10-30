@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reddit Community Clicker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #FF4500 0%, #FF6B35 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+        }
+
+        h1 {
+            color: #FF4500;
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            padding: 15px;
+            background: #f6f7f8;
+            border-radius: 10px;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #FF4500;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        #clickButton {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #FF4500 0%, #FF6B35 100%);
+            border: none;
+            color: white;
+            font-size: 3em;
+            cursor: pointer;
+            transition: all 0.1s;
+            box-shadow: 0 10px 30px rgba(255, 69, 0, 0.4);
+            margin: 20px 0;
+        }
+
+        #clickButton:hover {
+            transform: scale(1.05);
+            box-shadow: 0 15px 40px rgba(255, 69, 0, 0.5);
+        }
+
+        #clickButton:active {
+            transform: scale(0.95);
+        }
+
+        .leaderboard {
+            margin-top: 30px;
+            text-align: left;
+        }
+
+        .leaderboard h2 {
+            color: #FF4500;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .leaderboard-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            margin: 5px 0;
+            background: #f6f7f8;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        .leaderboard-item:hover {
+            background: #e9eaeb;
+        }
+
+        .rank {
+            font-weight: bold;
+            color: #FF4500;
+            width: 30px;
+        }
+
+        .username {
+            flex: 1;
+            color: #333;
+        }
+
+        .score {
+            font-weight: bold;
+            color: #FF4500;
+        }
+
+        .click-effect {
+            position: fixed;
+            color: #FF4500;
+            font-weight: bold;
+            font-size: 2em;
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+            z-index: 1000;
+        }
+
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-100px);
+            }
+        }
+
+        .multiplier {
+            display: inline-block;
+            padding: 5px 15px;
+            background: #FFD700;
+            color: #333;
+            border-radius: 20px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .username-input {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .username-input input {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #FF4500;
+            border-radius: 8px;
+            font-size: 1em;
+        }
+
+        .username-input button {
+            padding: 10px 20px;
+            background: #FF4500;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🎮 Reddit Community Clicker</h1>
+        
+        <div class="username-input" id="usernameSection">
+            <input type="text" id="usernameInput" placeholder="Enter your username" maxlength="20">
+            <button onclick="setUsername()">Start</button>
+        </div>
+
+        <div id="gameSection" style="display: none;">
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-value" id="clickCount">0</div>
+                    <div class="stat-label">Your Clicks</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="cps">0</div>
+                    <div class="stat-label">Clicks/sec</div>
+                </div>
+            </div>
+
+            <div class="multiplier" id="multiplier">x1 Multiplier</div>
+
+            <button id="clickButton" onclick="handleClick(event)">
+                🎯
+            </button>
+
+            <div class="leaderboard">
+                <h2>🏆 Top Clickers</h2>
+                <div id="leaderboardList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let clicks = 0;
+        let username = '';
+        let clickTimes = [];
+        let multiplier = 1;
+        let comboTimeout;
+
+        // Load data from localStorage
+        function loadData() {
+            const saved = localStorage.getItem('clickerData');
+            if (saved) {
+                const data = JSON.parse(saved);
+                clicks = data.clicks || 0;
+                username = data.username || '';
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('clickerData', JSON.stringify({
+                clicks,
+                username
+            }));
+        }
+
+        function setUsername() {
+            const input = document.getElementById('usernameInput').value.trim();
+            if (input) {
+                username = input;
+                saveData();
+                document.getElementById('usernameSection').style.display = 'none';
+                document.getElementById('gameSection').style.display = 'block';
+                updateLeaderboard();
+            }
+        }
+
+        function handleClick(event) {
+            clicks += multiplier;
+            document.getElementById('clickCount').textContent = clicks.toLocaleString();
+            
+            // Create floating effect
+            createClickEffect(event.clientX, event.clientY);
+            
+            // Update CPS
+            updateCPS();
+            
+            // Update multiplier
+            updateMultiplier();
+            
+            // Save and update leaderboard
+            saveData();
+            saveToLeaderboard();
+            updateLeaderboard();
+        }
+
+        function createClickEffect(x, y) {
+            const effect = document.createElement('div');
+            effect.className = 'click-effect';
+            effect.textContent = '+' + multiplier;
+            effect.style.left = x + 'px';
+            effect.style.top = y + 'px';
+            document.body.appendChild(effect);
+            
+            setTimeout(() => effect.remove(), 1000);
+        }
+
+        function updateCPS() {
+            const now = Date.now();
+            clickTimes.push(now);
+            clickTimes = clickTimes.filter(time => now - time < 1000);
+            document.getElementById('cps').textContent = clickTimes.length;
+        }
+
+        function updateMultiplier() {
+            clearTimeout(comboTimeout);
+            
+            if (clickTimes.length >= 10) {
+                multiplier = 5;
+            } else if (clickTimes.length >= 7) {
+                multiplier = 3;
+            } else if (clickTimes.length >= 5) {
+                multiplier = 2;
+            } else {
+                multiplier = 1;
+            }
+            
+            document.getElementById('multiplier').textContent = 'x' + multiplier + ' Multiplier';
+            
+            comboTimeout = setTimeout(() => {
+                multiplier = 1;
+                document.getElementById('multiplier').textContent = 'x1 Multiplier';
+            }, 2000);
+        }
+
+        function saveToLeaderboard() {
+            let leaderboard = JSON.parse(localStorage.getItem('leaderboard') || '[]');
+            
+            const existingIndex = leaderboard.findIndex(entry => entry.username === username);
+            if (existingIndex >= 0) {
+                leaderboard[existingIndex].score = clicks;
+            } else {
+                leaderboard.push({ username, score: clicks });
+            }
+            
+            leaderboard.sort((a, b) => b.score - a.score);
+            leaderboard = leaderboard.slice(0, 10);
+            
+            localStorage.setItem('leaderboard', JSON.stringify(leaderboard));
+        }
+
+        function updateLeaderboard() {
+            const leaderboard = JSON.parse(localStorage.getItem('leaderboard') || '[]');
+            const list = document.getElementById('leaderboardList');
+            
+            if (leaderboard.length === 0) {
+                list.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">Be the first to click!</div>';
+                return;
+            }
+            
+            list.innerHTML = leaderboard.map((entry, index) => `
+                <div class="leaderboard-item">
+                    <span class="rank">#${index + 1}</span>
+                    <span class="username">${entry.username}</span>
+                    <span class="score">${entry.score.toLocaleString()}</span>
+                </div>
+            `).join('');
+        }
+
+        // Initialize
+        loadData();
+        if (username) {
+            document.getElementById('usernameInput').value = username;
+            setUsername();
+        }
+        
+        // Update CPS every second
+        setInterval(() => {
+            const now = Date.now();
+            clickTimes = clickTimes.filter(time => now - time < 1000);
+            document.getElementById('cps').textContent = clickTimes.length;
+        }, 100);
+    </script>
+</body>
+</html>
